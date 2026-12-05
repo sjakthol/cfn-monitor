@@ -1,4 +1,4 @@
-import { expect } from "chai";
+import { describe, it, expect } from "vitest";
 
 import helpers from "../lib/helpers.js";
 
@@ -7,7 +7,8 @@ describe("helpers module", function () {
     const cases = [
       {
         desc: "text input",
-        input: "arn:aws:cloudformation:eu-west-1:000000000000:stack/test/c785c2b0-63fc-11e7-94dc-500c423e34d2\n",
+        input:
+          "arn:aws:cloudformation:eu-west-1:000000000000:stack/test/c785c2b0-63fc-11e7-94dc-500c423e34d2\n",
         output: {
           arn: "arn:aws:cloudformation:eu-west-1:000000000000:stack/test/c785c2b0-63fc-11e7-94dc-500c423e34d2",
           region: "eu-west-1",

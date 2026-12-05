@@ -1,16 +1,13 @@
-import { expect } from "chai";
-import sinon from "sinon";
-import mockStdin from "mock-stdin";
-
-import { mockClient } from "aws-sdk-client-mock";
 import {
   CloudFormationClient,
   DescribeStacksCommand,
   DescribeStackEventsCommand,
   ListStacksCommand,
 } from "@aws-sdk/client-cloudformation";
+import { mockClient } from "aws-sdk-client-mock";
+import mockStdin from "mock-stdin";
+import { describe, beforeAll, beforeEach, afterEach, afterAll, it, expect, vi } from "vitest";
 
-import output from "../lib/output.js";
 import mockCfnEvents from "./mock-cfn-events.js";
 
 const SAMPLE_STACK_ARN = "arn:aws:cloudformation:eu-west-1:0123456789012:stack/test-stack/1";
@@ -21,42 +18,44 @@ describe("index", function () {
    * @type {AwsStub}
    **/
   let cfMock;
-  /** @type {sinon.SinonStub} */
-  let logStub;
   /** @type {mockStdin.MockSTDIN} */
   let stdinMock;
-  /** @type {sinon.SinonSandbox} */
-  let sandbox;
 
+  /** @type {import('vitest').Mock<(...args: any[]) => void>} */
+  let logSpy;
+
+  /** @type {typeof import("../index.js")} */
   let index;
 
-  const getLogLines = () => logStub.getCalls().map((call) => call.args.join(" "));
+  /** @type {typeof import("../lib/output.js")} */
+  let output;
+
+  const getLogLines = (spy) => spy.mock.calls.map((args) => args.join(" "));
   const getSampleArn = (n) => (SAMPLE_STACK_ARN + n).replace("test-stack", `test-stack-${n}`);
   const origArgv = process.argv;
 
-  before(() => {
+  beforeAll(() => {
     cfMock = mockClient(CloudFormationClient);
-    sandbox = sinon.createSandbox();
-    logStub = sandbox.stub(output, "write");
-    sandbox.stub(process, "exit");
     stdinMock = mockStdin.stdin();
   });
 
   beforeEach(async () => {
-    index = await import(`../index.js?version=${Date.now() + Math.random()}`);
-    logStub.returns(null);
+    vi.resetModules();
+    index = await import(`../index.js`);
+    output = await import(`../lib/output.js`);
+
+    logSpy = vi.spyOn(output.default, "write");
   });
 
   afterEach(() => {
     cfMock.reset();
-    sandbox.reset();
     stdinMock.reset();
     process.argv = origArgv;
+    vi.restoreAllMocks();
   });
 
-  after(() => {
+  afterAll(() => {
     cfMock.restore();
-    sandbox.restore();
     stdinMock.restore();
   });
 
@@ -75,8 +74,8 @@ describe("index", function () {
         });
 
       await index.maybeStartToMonitorStack(SAMPLE_STACK_ARN + 1);
-      expect(logStub.callCount).to.deep.equal(1);
-      expect(logStub.getCall(0).args.join(" ")).to.match(/test-stack.+Stack does not exist/);
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      expect(logSpy.mock.calls[0].join(" ")).to.match(/test-stack.+Stack does not exist/);
     });
 
     it("should report errors", async function () {
@@ -113,11 +112,15 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: "test-stack/1",
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.SampleStackEventsPerPollingRoundSimple));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.SampleStackEventsPerPollingRoundSimple,
+          ),
+        );
 
       await index.maybeStartToMonitorStack(SAMPLE_STACK_ARN + 3);
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(4);
       expect(logLines[0]).to.match(/UPDATE_IN_PROGRESS AWS::CloudFormation::Stack test-stack/);
       expect(logLines[1]).to.match(/UPDATE_IN_PROGRESS AWS::SNS::Topic test-topic/);
@@ -143,7 +146,7 @@ describe("index", function () {
 
       await index.maybeStartToMonitorStack(SAMPLE_STACK_ARN + 4);
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(1);
       expect(logLines[0]).to.match(/No operations ongoing/);
     });
@@ -189,10 +192,14 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: arn5,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.updateStackEvents(arn5, "test-stack-5")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.updateStackEvents(arn5, "test-stack-5"),
+          ),
+        );
       await index.maybeStartToMonitorStack(arn5);
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(3);
       expect(logLines[0]).to.match(/No operations ongoing/);
       expect(logLines[1]).to.match(/UPDATE_IN_PROGRESS/);
@@ -287,10 +294,14 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: arn7,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.updateStackEvents(arn7, "test-stack-7")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.updateStackEvents(arn7, "test-stack-7"),
+          ),
+        );
 
       await index.maybeStartToMonitorStack(arn6);
-      expect(getLogLines()).to.have.lengthOf(6);
+      expect(getLogLines(logSpy)).to.have.lengthOf(6);
     });
   });
 
@@ -302,7 +313,7 @@ describe("index", function () {
 
       await index.startToMonitorInProgressStacks();
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(1);
       expect(logLines[0]).to.match(/No stacks are being created/);
     });
@@ -361,17 +372,25 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: arn8,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.updateStackEvents(arn8, "test-stack-8")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.updateStackEvents(arn8, "test-stack-8"),
+          ),
+        );
 
       cfMock
         .on(DescribeStackEventsCommand, {
           StackName: arn9,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.updateStackEvents(arn9, "test-stack-9")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.updateStackEvents(arn9, "test-stack-9"),
+          ),
+        );
 
       await index.startToMonitorInProgressStacks();
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(5);
       expect(logLines[0]).to.match(/2 stacks are being changed./);
     });
@@ -385,7 +404,7 @@ describe("index", function () {
 
       await index.startToMonitorDeletingStacks();
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(1);
       expect(logLines[0]).to.match(/No stacks are being deleted/);
     });
@@ -422,11 +441,15 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: arn10,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.deleteStackEvents(arn10, "test-stack-10")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.deleteStackEvents(arn10, "test-stack-10"),
+          ),
+        );
 
       await index.startToMonitorDeletingStacks();
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(3);
       expect(logLines[0]).to.match(/1 stack is being deleted./);
     });
@@ -465,14 +488,18 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: arn11,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.deleteStackEvents(arn11, "test-stack-11")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.deleteStackEvents(arn11, "test-stack-11"),
+          ),
+        );
 
       const runPromise = index.run();
       stdinMock.end();
       const runPromises = await runPromise;
       await Promise.all(runPromises);
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(4);
       expect(logLines[0]).to.match(/Starting to monitor stacks that are being deleted./);
       expect(logLines[1]).to.match(/1 stack is being deleted./);
@@ -524,13 +551,21 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: arn12,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.deleteStackEvents(arn12, "test-stack-12")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.deleteStackEvents(arn12, "test-stack-12"),
+          ),
+        );
 
       cfMock
         .on(DescribeStackEventsCommand, {
           StackName: arn13,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.updateStackEvents(arn13, "test-stack-13")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.updateStackEvents(arn13, "test-stack-13"),
+          ),
+        );
 
       const runPromise = index.run();
       stdinMock.send("Waiting for stack create/update to complete\n");
@@ -538,7 +573,7 @@ describe("index", function () {
       stdinMock.end();
       await Promise.all(await runPromise);
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(6);
       expect(logLines[0]).to.match(/aws cloudformation deploy/);
     });
@@ -588,13 +623,21 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: arn14,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.deleteStackEvents(arn14, "test-stack-14")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.deleteStackEvents(arn14, "test-stack-14"),
+          ),
+        );
 
       cfMock
         .on(DescribeStackEventsCommand, {
           StackName: arn15,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.updateStackEvents(arn15, "test-stack-15")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.updateStackEvents(arn15, "test-stack-15"),
+          ),
+        );
 
       // arn14 to argv
       process.argv = ["node", "index.js", arn14];
@@ -606,7 +649,7 @@ describe("index", function () {
       stdinMock.end();
       await Promise.all(await runPromise);
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(4);
       for (const line of logLines) {
         expect(line).to.match(/test-stack-(14|15)/);
@@ -641,12 +684,16 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: arn16,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.updateStackEvents(arn16, "test-stack-16")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.updateStackEvents(arn16, "test-stack-16"),
+          ),
+        );
 
       process.stdin.isTTY = true;
       await Promise.all(await index.run());
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(4);
       expect(logLines[0]).to.match(/No input nor stacks from the command line/);
       expect(logLines[1]).to.match(/1 stack is being changed/);
@@ -681,13 +728,17 @@ describe("index", function () {
         .on(DescribeStackEventsCommand, {
           StackName: arn17,
         })
-        .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.updateStackEvents(arn17, "test-stack-17")));
+        .callsFake(
+          mockCfnEvents.mockDescribeStackEvents(
+            mockCfnEvents.updateStackEvents(arn17, "test-stack-17"),
+          ),
+        );
 
       process.stdin.isTTY = true;
       process.argv = ["node", "index.js", arn17];
       await Promise.all(await index.run());
 
-      const logLines = getLogLines();
+      const logLines = getLogLines(logSpy);
       expect(logLines).to.have.lengthOf(2);
       expect(logLines[0]).to.match(/test-stack-17/);
     });
