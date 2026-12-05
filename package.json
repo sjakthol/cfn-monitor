@@ -39,6 +39,9 @@
     "oxlint": "^1.96.0",
     "vitest": "^5.1.2"
   },
+  "overrides": {
+    "sinon": "^22.1.0"
+  },
   "engines": {
     "node": ">=16"
   }
