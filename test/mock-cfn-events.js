@@ -286,7 +286,9 @@ function mockDescribeStackEvents(eventsAddedPerPollingRound) {
 
     // Return events to caller. If there's still events for the next page, add NextToken
     // to the page. Otherwise return the events without Next Token
-    const resp = events[nextEventIndex] ? { StackEvents, NextToken: `next=${nextEventIndex}` } : { StackEvents };
+    const resp = events[nextEventIndex]
+      ? { StackEvents, NextToken: `next=${nextEventIndex}` }
+      : { StackEvents };
     return resp;
   };
 }

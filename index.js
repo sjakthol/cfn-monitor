@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
-import { pathToFileURL } from "url";
 import { realpathSync } from "fs";
 import readline from "readline";
+import { pathToFileURL } from "url";
 import util from "util";
 
 import { DescribeStacksCommand, ListStacksCommand } from "@aws-sdk/client-cloudformation";
@@ -71,7 +71,9 @@ async function maybeStartToMonitorStack(input) {
   monitoredStackArns.add(info.arn);
   const nestedStacks = [];
   for await (const e of cfnEvents.streamStackEvents(stack.StackName, stack.StackId, info.region)) {
-    const reason = e.ResourceStatusReason ? util.format(" (Reason: %s)", e.ResourceStatusReason) : "";
+    const reason = e.ResourceStatusReason
+      ? util.format(" (Reason: %s)", e.ResourceStatusReason)
+      : "";
     output.write(
       util.format(
         "%s %s %s %s %s %s",
@@ -104,7 +106,9 @@ async function startToMonitorInProgressStacks() {
     return;
   }
 
-  output.write(`${chalk.green("INFO")}: ${stacks.length} stack${stacks.length === 1 ? " is" : "s are"} being changed.`);
+  output.write(
+    `${chalk.green("INFO")}: ${stacks.length} stack${stacks.length === 1 ? " is" : "s are"} being changed.`,
+  );
 
   await Promise.all(stacks.map((stack) => maybeStartToMonitorStack(stack.StackId)));
 }
@@ -119,7 +123,9 @@ async function startToMonitorDeletingStacks() {
     return;
   }
 
-  output.write(`${chalk.green("INFO")}: ${stacks.length} stack${stacks.length === 1 ? " is" : "s are"} being deleted.`);
+  output.write(
+    `${chalk.green("INFO")}: ${stacks.length} stack${stacks.length === 1 ? " is" : "s are"} being deleted.`,
+  );
   await Promise.all(stacks.map((stack) => maybeStartToMonitorStack(stack.StackId)));
 }
 
@@ -194,4 +200,9 @@ if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   run();
 }
 
-export { maybeStartToMonitorStack, run, startToMonitorDeletingStacks, startToMonitorInProgressStacks };
+export {
+  maybeStartToMonitorStack,
+  run,
+  startToMonitorDeletingStacks,
+  startToMonitorInProgressStacks,
+};

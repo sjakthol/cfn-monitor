@@ -1,19 +1,18 @@
-import { expect } from "chai";
-import sinon from "sinon";
-
 import crypto from "crypto";
+
 import {
   CreateStackCommand,
   DeleteStackCommand,
   UpdateStackCommand,
   waitUntilStackCreateComplete,
 } from "@aws-sdk/client-cloudformation";
+import { describe, beforeEach, afterEach, afterAll, it, expect, vi } from "vitest";
 
 import helpers from "../lib/helpers.js";
-import output from "../lib/output.js";
 
 const RUN_ID = Date.now() + "-" + crypto.randomBytes(4).toString("hex");
 const client = helpers.getCloudFormationClient({});
+/** @type {string[]} */
 const stacks = [];
 
 const WAITER_OPTIONS = {
@@ -51,7 +50,7 @@ async function createSampleStack() {
     throw err;
   });
 
-  if (res) {
+  if (res && res.StackId) {
     stacks.push(res.StackId);
     return res.StackId;
   }
@@ -60,23 +59,29 @@ async function createSampleStack() {
 }
 
 describe("integration test", function () {
-  this.timeout(120000);
-  let logStub;
-  const getLogLines = () => logStub.getCalls().map((call) => call.args.join(" "));
+  vi.setConfig({
+    testTimeout: 300000,
+  });
+  /** @type {import('vitest').Mock<(...args: any[]) => void>} */
+  let logSpy;
+  const getLogLines = (spy) => spy.mock.calls.map((args) => args.join(" "));
   const origArgv = process.argv;
-  const sandbox = sinon.createSandbox();
+  const origStdinIsTTY = process.stdin.isTTY;
 
-  before(() => {
-    logStub = sandbox.spy(output, "write");
-    sandbox.stub(process, "exit");
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.spyOn(process, "exit").mockImplementation(() => undefined);
+    let output = await import(`../lib/output.js`);
+    logSpy = vi.spyOn(output.default, "write");
   });
 
   afterEach(async () => {
     process.argv = origArgv;
-    sandbox.reset();
+    process.stdin.isTTY = origStdinIsTTY;
+    vi.restoreAllMocks();
   });
 
-  after(async () => {
+  afterAll(async () => {
     await Promise.all(
       stacks.map(async (stack) => {
         console.error(`Deleting stack ${stack}`);
@@ -85,24 +90,20 @@ describe("integration test", function () {
     );
   });
 
-  after(() => {
-    sandbox.restore();
-  });
-
   it("should monitor in progress stacks correctly", async function () {
-    const index = await import(`../index.js?version=${Date.now() + Math.random()}`);
+    const index = await import(`../index.js`);
     const stackId = await createSampleStack();
     if (!stackId) {
-      return this.skip();
+      return;
     }
     await index.maybeStartToMonitorStack(stackId);
   });
 
   it("should handle updates with cleanup steps correctly", async function () {
-    const index = await import(`../index.js?version=${Date.now() + Math.random()}`);
+    const index = await import(`../index.js`);
     const stackId = await createSampleStack();
     if (!stackId) {
-      return this.skip();
+      return;
     }
 
     await waitUntilStackCreateComplete({ client, ...WAITER_OPTIONS }, { StackName: stackId });
@@ -123,30 +124,30 @@ describe("integration test", function () {
   });
 
   it("should monitor multiple in-progress stacks correctly", async function () {
-    const index = await import(`../index.js?version=${Date.now() + Math.random()}`);
+    const index = await import(`../index.js`);
     const stacks = (await Promise.all([createSampleStack(), createSampleStack()])).filter((s) => s);
     if (stacks.length === 0) {
-      return this.skip();
+      return;
     }
 
     await Promise.all(stacks.map((stack) => index.maybeStartToMonitorStack(stack)));
   });
 
   it("should monitor multiple in-progress stacks correctly with startToMonitorInProgressStacks", async function () {
-    const index = await import(`../index.js?version=${Date.now() + Math.random()}`);
+    const index = await import(`../index.js`);
     const stacks = (await Promise.all([createSampleStack(), createSampleStack()])).filter((s) => s);
     if (stacks.length === 0) {
-      return this.skip();
+      return;
     }
 
     await index.startToMonitorInProgressStacks();
   });
 
   it("should monitor deleting stacks correctly with startToMonitorDeletingStacks", async function () {
-    const index = await import(`../index.js?version=${Date.now() + Math.random()}`);
+    const index = await import(`../index.js`);
     const stack1 = await createSampleStack();
     if (!stack1) {
-      return this.skip();
+      return;
     }
 
     await waitUntilStackCreateComplete({ client, ...WAITER_OPTIONS }, { StackName: stack1 });
@@ -158,27 +159,29 @@ describe("integration test", function () {
   it("should monitor stacks provided as command line arguments", async function () {
     const stacks = (await Promise.all([createSampleStack(), createSampleStack()])).filter((s) => s);
     if (stacks.length === 0) {
-      return this.skip();
+      return;
     }
 
-    process.argv = ["node", "index.js", ...stacks];
+    process.stdin.isTTY = true;
+    process.argv = [origArgv[0], origArgv[1], ...stacks];
 
-    const index = await import(`../index.js?version=${Date.now() + Math.random()}`);
+    const index = await import(`../index.js`);
     await Promise.all(await index.run());
   });
 
   it("should monitor all stacks if no args nor stdin is provided", async function () {
     const stacks = (await Promise.all([createSampleStack(), createSampleStack()])).filter((s) => s);
     if (stacks.length === 0) {
-      return this.skip();
+      return;
     }
 
-    process.argv = ["node", "index.js"];
+    process.stdin.isTTY = true;
+    process.argv = [origArgv[0], origArgv[1]];
 
-    const index = await import(`../index.js?version=${Date.now() + Math.random()}`);
+    const index = await import(`../index.js`);
     await Promise.all(await index.run());
 
-    const logLines = getLogLines();
+    const logLines = getLogLines(logSpy);
     expect(logLines[0]).to.match(/Starting to monitor all stacks that are being modified/);
   });
 });

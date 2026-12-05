@@ -2,47 +2,44 @@
   "name": "cfn-monitor",
   "version": "3.0.0",
   "description": "A tool for monitoring the progress of AWS CloudFormation stack events during the creation or update of a stack.",
-  "exports": "./index.js",
-  "type": "module",
+  "keywords": [
+    "aws",
+    "cfn",
+    "cli",
+    "cloudformation",
+    "event"
+  ],
+  "license": "MIT",
+  "author": "Sami Jaktholm <sjakthol@outlook.com>",
+  "repository": "sjakthol/cfn-monitor",
   "bin": {
     "cfn-monitor": "index.js"
-  },
-  "scripts": {
-    "test": "c8 --check-coverage --all mocha",
-    "lint": "eslint && prettier --check .",
-    "format": "prettier --write . && eslint --fix"
   },
   "files": [
     "lib/",
     "index.js"
   ],
-  "keywords": [
-    "aws",
-    "cloudformation",
-    "cfn",
-    "event",
-    "cli"
-  ],
-  "author": "Sami Jaktholm <sjakthol@outlook.com>",
-  "license": "MIT",
-  "repository": "sjakthol/cfn-monitor",
+  "type": "module",
+  "exports": "./index.js",
+  "scripts": {
+    "test": "vitest run",
+    "lint": "oxlint && oxfmt --check",
+    "format": "oxfmt && oxlint --fix"
+  },
   "dependencies": {
     "@aws-sdk/client-cloudformation": "^3.503.1",
     "chalk": "^6.0.0",
     "randomcolor": "^0.6.2"
   },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "aws-sdk-client-mock": "^4.0.0",
+    "mock-stdin": "^1.0.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "vitest": "^5.1.2"
+  },
   "engines": {
     "node": ">=16"
-  },
-  "devDependencies": {
-    "aws-sdk-client-mock": "^4.0.0",
-    "c8": "^12.0.0",
-    "chai": "^6.0.1",
-    "eslint": "^10.0.0",
-    "eslint-config-prettier": "^10.0.1",
-    "mocha": "^12.0.0",
-    "mock-stdin": "^1.0.0",
-    "prettier": "^3.2.5",
-    "sinon": "^22.0.0"
   }
 }

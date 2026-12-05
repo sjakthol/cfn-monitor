@@ -1,15 +1,14 @@
-import { expect } from "chai";
-import { mockClient } from "aws-sdk-client-mock";
-
 import { CloudFormationClient, DescribeStackEventsCommand } from "@aws-sdk/client-cloudformation";
+import { mockClient } from "aws-sdk-client-mock";
+import { describe, beforeAll, afterEach, afterAll, it, expect } from "vitest";
 
 import cfnEvents from "../lib/cfn-events.js";
-import utils from "./utils.js";
 import mockCfnEvents from "./mock-cfn-events.js";
+import utils from "./utils.js";
 
 describe("cfn-events", function () {
   let cfMock;
-  before(() => {
+  beforeAll(() => {
     cfMock = mockClient(CloudFormationClient);
   });
 
@@ -17,7 +16,7 @@ describe("cfn-events", function () {
     cfMock.reset();
   });
 
-  after(() => {
+  afterAll(() => {
     cfMock.restore();
   });
 
@@ -26,12 +25,21 @@ describe("cfn-events", function () {
       .on(DescribeStackEventsCommand, {
         StackName: "test-stack-id",
       })
-      .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.SampleStackEventsPerPollingRound));
+      .callsFake(
+        mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.SampleStackEventsPerPollingRound),
+      );
 
     const events = await utils.asyncGeneratorToArray(
       cfnEvents.streamStackEvents("test-stack", "test-stack-id", "eu-north-1", 10),
     );
-    expect(events.map((e) => e.EventId)).to.deep.equal(["0001", "0002", "0003", "0004", "0005", "0006"]);
+    expect(events.map((e) => e.EventId)).to.deep.equal([
+      "0001",
+      "0002",
+      "0003",
+      "0004",
+      "0005",
+      "0006",
+    ]);
   });
 
   it("should poll stack events correctly with default polling interval", async function () {
@@ -39,7 +47,9 @@ describe("cfn-events", function () {
       .on(DescribeStackEventsCommand, {
         StackName: "test-stack-id",
       })
-      .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.SampleStackEventsPerPollingRoundSimple));
+      .callsFake(
+        mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.SampleStackEventsPerPollingRoundSimple),
+      );
     const events = await utils.asyncGeneratorToArray(
       cfnEvents.streamStackEvents("test-stack", "test-stack-id", "eu-north-1"),
     );
@@ -51,7 +61,11 @@ describe("cfn-events", function () {
       .on(DescribeStackEventsCommand, {
         StackName: "test-stack-id",
       })
-      .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.SampleStackEventsPerPollingRoundWithCleanup));
+      .callsFake(
+        mockCfnEvents.mockDescribeStackEvents(
+          mockCfnEvents.SampleStackEventsPerPollingRoundWithCleanup,
+        ),
+      );
     const events = await utils.asyncGeneratorToArray(
       cfnEvents.streamStackEvents("test-stack", "test-stack-id", "eu-north-1"),
     );
@@ -63,7 +77,9 @@ describe("cfn-events", function () {
       .on(DescribeStackEventsCommand, {
         StackName: "test-stack-id",
       })
-      .callsFake(mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.SampleStackEventsDeleteFailedState));
+      .callsFake(
+        mockCfnEvents.mockDescribeStackEvents(mockCfnEvents.SampleStackEventsDeleteFailedState),
+      );
     const events = await utils.asyncGeneratorToArray(
       cfnEvents.streamStackEvents("test-stack", "test-stack-id", "eu-north-1"),
     );
