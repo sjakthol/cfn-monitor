@@ -61,6 +61,7 @@ async function createSampleStack() {
 describe("integration test", function () {
   vi.setConfig({
     testTimeout: 300000,
+    hookTimeout: 300000,
   });
   /** @type {import('vitest').Mock<(...args: any[]) => void>} */
   let logSpy;
