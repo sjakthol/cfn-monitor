@@ -91,20 +91,20 @@ describe("integration test", function () {
     );
   });
 
-  it("should monitor in progress stacks correctly", async function () {
+  it("should monitor in progress stacks correctly", async function (context) {
     const index = await import(`../index.js`);
     const stackId = await createSampleStack();
     if (!stackId) {
-      return;
+      return context.skip();
     }
     await index.maybeStartToMonitorStack(stackId);
   });
 
-  it("should handle updates with cleanup steps correctly", async function () {
+  it("should handle updates with cleanup steps correctly", async function (context) {
     const index = await import(`../index.js`);
     const stackId = await createSampleStack();
     if (!stackId) {
-      return;
+      return context.skip();
     }
 
     await waitUntilStackCreateComplete({ client, ...WAITER_OPTIONS }, { StackName: stackId });
@@ -124,31 +124,31 @@ describe("integration test", function () {
     await index.maybeStartToMonitorStack(stackId);
   });
 
-  it("should monitor multiple in-progress stacks correctly", async function () {
+  it("should monitor multiple in-progress stacks correctly", async function (context) {
     const index = await import(`../index.js`);
     const stacks = (await Promise.all([createSampleStack(), createSampleStack()])).filter((s) => s);
     if (stacks.length === 0) {
-      return;
+      return context.skip();
     }
 
     await Promise.all(stacks.map((stack) => index.maybeStartToMonitorStack(stack)));
   });
 
-  it("should monitor multiple in-progress stacks correctly with startToMonitorInProgressStacks", async function () {
+  it("should monitor multiple in-progress stacks correctly with startToMonitorInProgressStacks", async function (context) {
     const index = await import(`../index.js`);
     const stacks = (await Promise.all([createSampleStack(), createSampleStack()])).filter((s) => s);
     if (stacks.length === 0) {
-      return;
+      return context.skip();
     }
 
     await index.startToMonitorInProgressStacks();
   });
 
-  it("should monitor deleting stacks correctly with startToMonitorDeletingStacks", async function () {
+  it("should monitor deleting stacks correctly with startToMonitorDeletingStacks", async function (context) {
     const index = await import(`../index.js`);
     const stack1 = await createSampleStack();
     if (!stack1) {
-      return;
+      return context.skip();
     }
 
     await waitUntilStackCreateComplete({ client, ...WAITER_OPTIONS }, { StackName: stack1 });
@@ -157,10 +157,10 @@ describe("integration test", function () {
     await index.startToMonitorDeletingStacks();
   });
 
-  it("should monitor stacks provided as command line arguments", async function () {
+  it("should monitor stacks provided as command line arguments", async function (context) {
     const stacks = (await Promise.all([createSampleStack(), createSampleStack()])).filter((s) => s);
     if (stacks.length === 0) {
-      return;
+      return context.skip();
     }
 
     process.stdin.isTTY = true;
@@ -170,10 +170,10 @@ describe("integration test", function () {
     await Promise.all(await index.run());
   });
 
-  it("should monitor all stacks if no args nor stdin is provided", async function () {
+  it("should monitor all stacks if no args nor stdin is provided", async function (context) {
     const stacks = (await Promise.all([createSampleStack(), createSampleStack()])).filter((s) => s);
     if (stacks.length === 0) {
-      return;
+      return context.skip();
     }
 
     process.stdin.isTTY = true;
