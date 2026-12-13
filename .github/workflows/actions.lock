@@ -6,7 +6,7 @@ workflows:
     '.github/workflows/nodejs_ci.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
-        - 'aws-actions/configure-aws-credentials@v6.3.1'
+        - 'aws-actions/configure-aws-credentials@v6.3.2'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -18,8 +18,8 @@ dependencies:
         commit: 'sha1-8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         owner_id: 44036562
         repo_id: 189476904
-    'aws-actions/configure-aws-credentials@v6.3.1':
-        ref: 'v6.3.1'
-        commit: 'sha1-45666896f5d8e0f10ae255413f3a4cdd03bdc8f5'
+    'aws-actions/configure-aws-credentials@v6.3.2':
+        ref: 'v6.3.2'
+        commit: 'sha1-dc15517bef6b1d2dbba9c6871a971c61ecfbc08e'
         owner_id: 57468012
         repo_id: 220391287
