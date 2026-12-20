@@ -35,7 +35,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "aws-sdk-client-mock": "^4.0.0",
     "mock-stdin": "^1.0.0",
-    "oxfmt": "^0.81.0",
+    "oxfmt": "^0.82.0",
     "oxlint": "^1.96.0",
     "vitest": "^5.1.2"
   },
